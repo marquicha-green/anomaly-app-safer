@@ -152,7 +152,64 @@ if missing_columns:
                          f'Sent to review: **{len(flagged)}**')
             if flagged:
                 table.dataframe(pd.DataFrame(flagged), hide_index=True)
-            time.sleep(pause)
+            for i, r in stream.iterrows():
+    valid, message = validate_transaction(
+        r['amount'],
+        r['customer_typical_amount'],
+        r['transactions_last_hour'],
+        r['minutes_since_previous'],
+        r['account_age_days'],
+    )
+
+    if not valid:
+        invalid_count += 1
+        box.warning(f"{r['transaction_id']}: not scored. {message}")
+        counts.write(
+            f'Received **{i + 1}** of {len(stream)}. '
+            f'Sent to review: **{len(flagged)}**. '
+            f'Invalid and not scored: **{invalid_count}**'
+        )
+        time.sleep(pause)
+        continue
+
+    amount_value = float(r['amount'])
+    typical_value = float(r['customer_typical_amount'])
+    last_hour_value = float(r['transactions_last_hour'])
+    gap_value = float(r['minutes_since_previous'])
+    age_value = float(r['account_age_days'])
+
+    s = score(
+        amount_value,
+        typical_value,
+        last_hour_value,
+        gap_value,
+        age_value,
+    )
+
+    msg = f"{r['transaction_id']}: ${amount_value:.2f}  score {s:.3f}"
+
+    if s > cutoff:
+        flagged.append({
+            'id': r['transaction_id'],
+            'amount': amount_value,
+            'typical': typical_value,
+            'last_hour': last_hour_value,
+            'score': round(s, 3),
+        })
+        box.error(msg + '  ->  REVIEW')
+    else:
+        box.info(msg + '  ->  ok')
+
+    counts.write(
+        f'Received **{i + 1}** of {len(stream)}. '
+        f'Sent to review: **{len(flagged)}**. '
+        f'Invalid and not scored: **{invalid_count}**'
+    )
+
+    if flagged:
+        table.dataframe(pd.DataFrame(flagged), hide_index=True)
+
+    time.sleep(pause)
 
         st.success(f'Done. {len(flagged)} transactions were sent to review.')
 
