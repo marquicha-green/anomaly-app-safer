@@ -12,7 +12,6 @@ try:
     model = bundle['model']
     history_scores = bundle['history_scores']
     features = bundle['features']
-
 except Exception:
     st.error('The approved anomaly model could not be loaded.')
     st.info('No transactions were scored. Restore model.joblib and restart the app, or contact the app owner.')
@@ -86,20 +85,20 @@ with tab1:
     age = c2.number_input('Account age (days)', min_value=0, value=700)
 
     if st.button('Score this transaction'):
-    valid, message = validate_transaction(amount, typical, last_hour, gap, age)
+        valid, message = validate_transaction(amount, typical, last_hour, gap, age)
 
-    if not valid:
-        st.warning(f'This transaction was not scored. {message} Correct the value and try again.')
-    else:
-        s = score(amount, typical, last_hour, gap, age)
-
-        if s > cutoff:
-            st.error(f'REVIEW  (score {s:.3f}, cutoff {cutoff:.3f})')
+        if not valid:
+            st.warning(f'This transaction was not scored. {message} Correct the value and try again.')
         else:
-            st.success(f'OK  (score {s:.3f}, cutoff {cutoff:.3f})')
+            s = score(amount, typical, last_hour, gap, age)
 
-        share = (history_scores < s).mean() * 100
-        st.write(f'This is more unusual than {share:.0f}% of past transactions.')
+            if s > cutoff:
+                st.error(f'REVIEW  (score {s:.3f}, cutoff {cutoff:.3f})')
+            else:
+                st.success(f'OK  (score {s:.3f}, cutoff {cutoff:.3f})')
+
+            share = (history_scores < s).mean() * 100
+            st.write(f'This is more unusual than {share:.0f}% of past transactions.')
 
 # ---- tab 2: transactions arriving one by one ----
 with tab2:
@@ -110,111 +109,96 @@ with tab2:
 
     if st.button('Start the stream'):
         try:
-    stream = pd.read_csv('new_transactions.csv')
-except (FileNotFoundError, pd.errors.ParserError):
-    st.error('The transaction stream could not be loaded. No transactions were scored. Check that new_transactions.csv is available and correctly formatted.')
-    st.stop()
+            stream = pd.read_csv('new_transactions.csv')
+        except (FileNotFoundError, pd.errors.ParserError):
+            st.error('The transaction stream could not be loaded. No transactions were scored. Check that new_transactions.csv is available and correctly formatted.')
+            st.stop()
 
-required_columns = [
-    'transaction_id',
-    'amount',
-    'customer_typical_amount',
-    'transactions_last_hour',
-    'minutes_since_previous',
-    'account_age_days',
-]
+        required_columns = [
+            'transaction_id',
+            'amount',
+            'customer_typical_amount',
+            'transactions_last_hour',
+            'minutes_since_previous',
+            'account_age_days',
+        ]
 
-missing_columns = [column for column in required_columns if column not in stream.columns]
+        missing_columns = [column for column in required_columns if column not in stream.columns]
 
-if missing_columns:
-    st.error(f'The transaction stream was not started because required columns are missing: {", ".join(missing_columns)}.')
-    st.stop()
+        if missing_columns:
+            st.error(f'The transaction stream was not started because required columns are missing: {", ".join(missing_columns)}.')
+            st.stop()
+
         box = st.empty()
         counts = st.empty()
         st.subheader('Sent to review')
         table = st.empty()
         flagged = []
+        invalid_count = 0
 
         for i, r in stream.iterrows():
-            s = score(r['amount'], r['customer_typical_amount'],
-                      r['transactions_last_hour'], r['minutes_since_previous'],
-                      r['account_age_days'])
-            msg = f"{r['transaction_id']}: ${r['amount']:.2f}  score {s:.3f}"
+            valid, message = validate_transaction(
+                r['amount'],
+                r['customer_typical_amount'],
+                r['transactions_last_hour'],
+                r['minutes_since_previous'],
+                r['account_age_days'],
+            )
+
+            if not valid:
+                invalid_count += 1
+                box.warning(f"{r['transaction_id']}: not scored. {message}")
+                counts.write(
+                    f'Received **{i + 1}** of {len(stream)}. '
+                    f'Sent to review: **{len(flagged)}**. '
+                    f'Invalid and not scored: **{invalid_count}**'
+                )
+                time.sleep(pause)
+                continue
+
+            amount_value = float(r['amount'])
+            typical_value = float(r['customer_typical_amount'])
+            last_hour_value = float(r['transactions_last_hour'])
+            gap_value = float(r['minutes_since_previous'])
+            age_value = float(r['account_age_days'])
+
+            s = score(
+                amount_value,
+                typical_value,
+                last_hour_value,
+                gap_value,
+                age_value,
+            )
+
+            msg = f"{r['transaction_id']}: ${amount_value:.2f}  score {s:.3f}"
+
             if s > cutoff:
-                flagged.append({'id': r['transaction_id'], 'amount': r['amount'],
-                                'typical': r['customer_typical_amount'],
-                                'last_hour': r['transactions_last_hour'],
-                                'score': round(s, 3)})
+                flagged.append({
+                    'id': r['transaction_id'],
+                    'amount': amount_value,
+                    'typical': typical_value,
+                    'last_hour': last_hour_value,
+                    'score': round(s, 3),
+                })
                 box.error(msg + '  ->  REVIEW')
             else:
                 box.info(msg + '  ->  ok')
-            counts.write(f'Received **{i + 1}** of {len(stream)}.  '
-                         f'Sent to review: **{len(flagged)}**')
+
+            counts.write(
+                f'Received **{i + 1}** of {len(stream)}. '
+                f'Sent to review: **{len(flagged)}**. '
+                f'Invalid and not scored: **{invalid_count}**'
+            )
+
             if flagged:
                 table.dataframe(pd.DataFrame(flagged), hide_index=True)
-            for i, r in stream.iterrows():
-    valid, message = validate_transaction(
-        r['amount'],
-        r['customer_typical_amount'],
-        r['transactions_last_hour'],
-        r['minutes_since_previous'],
-        r['account_age_days'],
-    )
 
-    if not valid:
-        invalid_count += 1
-        box.warning(f"{r['transaction_id']}: not scored. {message}")
-        counts.write(
-            f'Received **{i + 1}** of {len(stream)}. '
-            f'Sent to review: **{len(flagged)}**. '
-            f'Invalid and not scored: **{invalid_count}**'
-        )
-        time.sleep(pause)
-        continue
-
-    amount_value = float(r['amount'])
-    typical_value = float(r['customer_typical_amount'])
-    last_hour_value = float(r['transactions_last_hour'])
-    gap_value = float(r['minutes_since_previous'])
-    age_value = float(r['account_age_days'])
-
-    s = score(
-        amount_value,
-        typical_value,
-        last_hour_value,
-        gap_value,
-        age_value,
-    )
-
-    msg = f"{r['transaction_id']}: ${amount_value:.2f}  score {s:.3f}"
-
-    if s > cutoff:
-        flagged.append({
-            'id': r['transaction_id'],
-            'amount': amount_value,
-            'typical': typical_value,
-            'last_hour': last_hour_value,
-            'score': round(s, 3),
-        })
-        box.error(msg + '  ->  REVIEW')
-    else:
-        box.info(msg + '  ->  ok')
-
-    counts.write(
-        f'Received **{i + 1}** of {len(stream)}. '
-        f'Sent to review: **{len(flagged)}**. '
-        f'Invalid and not scored: **{invalid_count}**'
-    )
-
-    if flagged:
-        table.dataframe(pd.DataFrame(flagged), hide_index=True)
-
-    time.sleep(pause)
+            time.sleep(pause)
 
         st.success(
-    f'Done. {len(flagged)} transactions were sent to review. '
-    f'{invalid_count} invalid transactions were not scored.'
-)
+            f'Done. {len(flagged)} transactions were sent to review. '
+            f'{invalid_count} invalid transactions were not scored.'
+        )
 
         # if the file has an answer key, check how we did
         if 'needs_review' in stream.columns:
