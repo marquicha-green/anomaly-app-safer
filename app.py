@@ -8,7 +8,7 @@ st.set_page_config(page_title='Transaction Monitor', layout='wide')
 
 # ---- load the approved trained model safely ----
 try:
-    bundle = joblib.load('model.joblib')
+    bundle = joblib.load('model_not_found.joblib')
     model = bundle['model']
     history_scores = bundle['history_scores']
     features = bundle['features']
