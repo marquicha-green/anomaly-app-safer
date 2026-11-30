@@ -30,6 +30,37 @@ def score(amount, typical, last_hour, gap, age):
     }])[features]
     return -model.score_samples(row)[0]
 
+def validate_transaction(amount, typical, last_hour, gap, age):
+    """Check that a transaction has usable values before scoring it."""
+    values = {
+        'Amount': amount,
+        'Customer typical amount': typical,
+        'Transactions in the last hour': last_hour,
+        'Minutes since previous transaction': gap,
+        'Account age': age,
+    }
+
+    try:
+        values = {name: float(value) for name, value in values.items()}
+    except (TypeError, ValueError):
+        return False, 'All transaction fields must contain numbers.'
+
+    if not all(np.isfinite(value) for value in values.values()):
+        return False, 'Transaction values must be real, finite numbers.'
+
+    if values['Amount'] <= 0:
+        return False, 'Amount must be greater than zero.'
+
+    if values['Customer typical amount'] <= 0:
+        return False, 'Customer typical amount must be greater than zero.'
+
+    for name in ['Transactions in the last hour',
+                 'Minutes since previous transaction',
+                 'Account age']:
+        if values[name] < 0:
+            return False, f'{name} cannot be negative.'
+
+    return True, ''
 
 # ---- sidebar: the review budget ----
 st.title('Transaction Monitor')
