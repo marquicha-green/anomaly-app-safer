@@ -86,11 +86,18 @@ with tab1:
     age = c2.number_input('Account age (days)', min_value=0, value=700)
 
     if st.button('Score this transaction'):
+    valid, message = validate_transaction(amount, typical, last_hour, gap, age)
+
+    if not valid:
+        st.warning(f'This transaction was not scored. {message} Correct the value and try again.')
+    else:
         s = score(amount, typical, last_hour, gap, age)
+
         if s > cutoff:
             st.error(f'REVIEW  (score {s:.3f}, cutoff {cutoff:.3f})')
         else:
             st.success(f'OK  (score {s:.3f}, cutoff {cutoff:.3f})')
+
         share = (history_scores < s).mean() * 100
         st.write(f'This is more unusual than {share:.0f}% of past transactions.')
 
