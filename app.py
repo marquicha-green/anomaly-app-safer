@@ -6,15 +6,6 @@ import streamlit as st
 
 st.set_page_config(page_title='Transaction Monitor', layout='wide')
 
-st.write('Each new transaction is scored by Isolation Forest. '
-         'If the score is above the cutoff, it goes to review.')
-
-st.info(
-    'Use this app to prioritize transactions for human review. '
-    'A REVIEW result means a transaction is unusual, not that fraud is proven. '
-    'Invalid transactions are not scored, and no results are shown if the approved model cannot load.'
-)
-
 # ---- load the approved trained model safely ----
 try:
     bundle = joblib.load('model.joblib')
@@ -74,6 +65,11 @@ def validate_transaction(amount, typical, last_hour, gap, age):
 st.title('Transaction Monitor')
 st.write('Each new transaction is scored by Isolation Forest. '
          'If the score is above the cutoff, it goes to review.')
+
+st.info(
+    'Use this app to prioritize transactions for human review. '
+    'A REVIEW result means a transaction is unusual, not that fraud is proven. '
+    'Invalid transactions are not scored, and no results are shown if the approved model cannot load.'
 
 pct = st.sidebar.slider('Send this share of transactions to review (%)', 1, 10, 4)
 cutoff = np.percentile(history_scores, 100 - pct)
