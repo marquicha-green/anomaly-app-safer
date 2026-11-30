@@ -6,6 +6,15 @@ import streamlit as st
 
 st.set_page_config(page_title='Transaction Monitor', layout='wide')
 
+st.write('Each new transaction is scored by Isolation Forest. '
+         'If the score is above the cutoff, it goes to review.')
+
+st.info(
+    'Use this app to prioritize transactions for human review. '
+    'A REVIEW result means a transaction is unusual, not that fraud is proven. '
+    'Invalid transactions are not scored, and no results are shown if the approved model cannot load.'
+)
+
 # ---- load the approved trained model safely ----
 try:
     bundle = joblib.load('model.joblib')
@@ -78,11 +87,16 @@ tab1, tab2 = st.tabs(['Check one transaction', 'Live stream'])
 # ---- tab 1: type in one transaction ----
 with tab1:
     c1, c2 = st.columns(2)
-    amount = c1.number_input('Amount ($)', min_value=1.0, value=60.0)
-    typical = c1.number_input("Customer's typical amount ($)", min_value=1.0, value=50.0)
-    last_hour = c1.number_input('Transactions in the last hour', min_value=0, value=1)
-    gap = c2.number_input('Minutes since previous transaction', min_value=0.0, value=120.0)
-    age = c2.number_input('Account age (days)', min_value=0, value=700)
+
+    st.caption(
+    'Enter transaction values below. Amount and typical amount must be greater than zero. '
+    'The other values must be zero or greater. Invalid transactions will not be scored.'
+)
+    amount = c1.number_input('Amount ($)', value=60.0)
+    typical = c1.number_input("Customer's typical amount ($)", value=50.0)
+    last_hour = c1.number_input('Transactions in the last hour', value=1, step=1)
+    gap = c2.number_input('Minutes since previous transaction', value=120.0)
+    age = c2.number_input('Account age (days)', value=700, step=1)
 
     if st.button('Score this transaction'):
         valid, message = validate_transaction(amount, typical, last_hour, gap, age)
