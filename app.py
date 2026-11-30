@@ -6,11 +6,17 @@ import streamlit as st
 
 st.set_page_config(page_title='Transaction Monitor', layout='wide')
 
-# ---- load the trained model (made in the Colab notebook) ----
-bundle = joblib.load('model.joblib')
-model = bundle['model']
-history_scores = bundle['history_scores']
-features = bundle['features']
+# ---- load the approved trained model safely ----
+try:
+    bundle = joblib.load('model.joblib')
+    model = bundle['model']
+    history_scores = bundle['history_scores']
+    features = bundle['features']
+
+except Exception:
+    st.error('The approved anomaly model could not be loaded.')
+    st.info('No transactions were scored. Restore model.joblib and restart the app, or contact the app owner.')
+    st.stop()
 
 
 def score(amount, typical, last_hour, gap, age):
