@@ -109,7 +109,26 @@ with tab2:
     pause = {'Slow': 0.5, 'Medium': 0.15, 'Fast': 0.02}[speed]
 
     if st.button('Start the stream'):
-        stream = pd.read_csv('new_transactions.csv')
+        try:
+    stream = pd.read_csv('new_transactions.csv')
+except (FileNotFoundError, pd.errors.ParserError):
+    st.error('The transaction stream could not be loaded. No transactions were scored. Check that new_transactions.csv is available and correctly formatted.')
+    st.stop()
+
+required_columns = [
+    'transaction_id',
+    'amount',
+    'customer_typical_amount',
+    'transactions_last_hour',
+    'minutes_since_previous',
+    'account_age_days',
+]
+
+missing_columns = [column for column in required_columns if column not in stream.columns]
+
+if missing_columns:
+    st.error(f'The transaction stream was not started because required columns are missing: {", ".join(missing_columns)}.')
+    st.stop()
         box = st.empty()
         counts = st.empty()
         st.subheader('Sent to review')
