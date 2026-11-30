@@ -69,7 +69,7 @@ st.write('Each new transaction is scored by Isolation Forest. '
 st.info(
     'Use this app to prioritize transactions for human review. '
     'A REVIEW result means a transaction is unusual, not that fraud is proven. '
-    'Invalid transactions are not scored, and no results are shown if the approved model cannot load.'
+    'Invalid transactions are not scored, and no results are shown if the approved model cannot load.')
 
 pct = st.sidebar.slider('Send this share of transactions to review (%)', 1, 10, 4)
 cutoff = np.percentile(history_scores, 100 - pct)
