@@ -211,7 +211,10 @@ if missing_columns:
 
     time.sleep(pause)
 
-        st.success(f'Done. {len(flagged)} transactions were sent to review.')
+        st.success(
+    f'Done. {len(flagged)} transactions were sent to review. '
+    f'{invalid_count} invalid transactions were not scored.'
+)
 
         # if the file has an answer key, check how we did
         if 'needs_review' in stream.columns:
